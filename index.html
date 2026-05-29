@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HINHIN — Routine Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0c10;--surface:#13131a;--surface2:#1c1c26;--border:#252535;--border2:#32324a;
+  --text:#e8e8f2;--muted:#5a5a7a;--accent:#c8a96e;--accent2:#7b68ee;
+  --green:#4ade80;--red:#f87171;--orange:#fb923c;--blue:#60a5fa;--pink:#f472b6;
+  --work:#2d6a9f;--english:#1e8a5e;--skill:#a05c1e;--exercise:#8a1e3a;
+  --vtuber:#3a1e8a;--personal:#1e4a3a;--morning:#5a3a00;--freelance:#7b3fa0;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Sarabun',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:100;background:rgba(12,12,16,0.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:54px;}
+.logo{font-family:'Space Mono',monospace;font-size:13px;font-weight:700;letter-spacing:3px;color:var(--accent);}
+.logo span{color:var(--muted);font-weight:400;}
+.clock{font-family:'Space Mono',monospace;font-size:17px;font-weight:700;color:var(--text);letter-spacing:2px;}
+.date-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-align:right;line-height:1.4;}
+
+/* NAV */
+.nav{display:flex;gap:0;padding:0 20px;border-bottom:1px solid var(--border);position:sticky;top:54px;z-index:99;background:rgba(12,12,16,0.94);backdrop-filter:blur(12px);overflow-x:auto;}
+.nav-tab{padding:12px 16px;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;background:none;border-top:none;border-left:none;border-right:none;white-space:nowrap;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+.main{padding:20px;position:relative;z-index:1;max-width:980px;margin:0 auto;}
+.sec{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:10px;}
+.sec::after{content:'';flex:1;height:1px;background:var(--border);}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+
+/* PROGRESS */
+.progress-wrap{background:var(--surface2);border-radius:20px;height:5px;overflow:hidden;margin-top:4px;}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:20px;transition:width 0.5s ease;}
+
+/* TODAY */
+.today-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.today-title{font-family:'Playfair Display',serif;font-size:30px;font-weight:900;color:var(--text);line-height:1;}
+.today-sub{font-size:12px;color:var(--muted);font-family:'Space Mono',monospace;}
+.current-banner{background:linear-gradient(135deg,rgba(200,169,110,.15),rgba(200,169,110,.05));border:1px solid rgba(200,169,110,.3);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:14px;}
+.current-dot{width:9px;height:9px;background:var(--accent);border-radius:50%;animation:pulse 2s infinite;flex-shrink:0;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(200,169,110,.4);}50%{box-shadow:0 0 0 8px rgba(200,169,110,0);}}
+.current-activity{font-size:18px;font-weight:700;color:var(--accent);}
+.current-lbl{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-bottom:2px;}
+.current-time-r{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);}
+.sched-list{display:flex;flex-direction:column;gap:3px;}
+.si{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;border:1px solid transparent;transition:all 0.2s;position:relative;overflow:hidden;}
+.si::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;}
+.si.past{opacity:.38;}
+.si.current{background:rgba(200,169,110,.08);border-color:rgba(200,169,110,.25);}
+.si.upcoming:hover{background:var(--surface2);}
+.si.cat-work::before{background:var(--work);}
+.si.cat-english::before{background:var(--english);}
+.si.cat-skill::before{background:var(--skill);}
+.si.cat-exercise::before{background:var(--exercise);}
+.si.cat-vtuber::before{background:var(--vtuber);}
+.si.cat-personal::before{background:var(--personal);}
+.si.cat-morning::before{background:var(--morning);}
+.si.cat-freelance::before{background:var(--freelance);}
+.si-time{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);width:75px;flex-shrink:0;}
+.si-name{flex:1;font-size:13px;font-weight:500;}
+.si-check{width:20px;height:20px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .2s;flex-shrink:0;cursor:pointer;}
+.si-check.chk{background:var(--green);border-color:var(--green);color:#000;}
+.si-check:hover{border-color:var(--green);}
+
+/* CALENDAR */
+.cal-header{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+.cal-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:var(--text);flex:1;}
+.cal-nav-btn{background:var(--surface);border:1px solid var(--border2);border-radius:8px;color:var(--text);padding:7px 14px;font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;transition:all .15s;}
+.cal-nav-btn:hover{border-color:var(--accent);color:var(--accent);}
+.cal-grid{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:20px;}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);background:var(--surface2);border-bottom:1px solid var(--border);}
+.cal-wd{padding:10px 4px;text-align:center;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);}
+.cal-day{min-height:72px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:6px 5px;cursor:pointer;transition:background .15s;position:relative;}
+.cal-day:nth-child(7n){border-right:none;}
+.cal-day:hover{background:var(--surface2);}
+.cal-day.other-month{opacity:.3;}
+.cal-day.today{background:rgba(200,169,110,.08);}
+.cal-day.selected{background:rgba(123,104,238,.12);outline:1px solid var(--accent2);}
+.cal-day-num{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px;}
+.cal-day.today .cal-day-num{color:var(--accent);background:rgba(200,169,110,.2);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;}
+.cal-dot-row{display:flex;flex-wrap:wrap;gap:2px;}
+.cal-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.cal-dot.ev-work{background:var(--blue);}
+.cal-dot.ev-personal{background:var(--green);}
+.cal-dot.ev-deadline{background:var(--red);}
+.cal-dot.ev-vtuber{background:var(--accent2);}
+.cal-dot.ev-health{background:var(--pink);}
+.cal-dot.ev-other{background:var(--accent);}
+.cal-chip{font-size:9px;padding:1px 5px;border-radius:3px;margin-bottom:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;}
+.cal-chip.ev-work{background:rgba(96,165,250,.25);color:var(--blue);}
+.cal-chip.ev-personal{background:rgba(74,222,128,.25);color:var(--green);}
+.cal-chip.ev-deadline{background:rgba(248,113,113,.25);color:var(--red);}
+.cal-chip.ev-vtuber{background:rgba(123,104,238,.25);color:var(--accent2);}
+.cal-chip.ev-health{background:rgba(244,114,182,.25);color:var(--pink);}
+.cal-chip.ev-other{background:rgba(200,169,110,.25);color:var(--accent);}
+
+/* EVENT DETAIL PANEL */
+.cal-detail{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+.cal-detail-date{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);margin-bottom:12px;letter-spacing:1px;}
+.ev-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:8px;margin-bottom:6px;border-left:3px solid var(--border2);}
+.ev-item.ev-work{border-left-color:var(--blue);}
+.ev-item.ev-personal{border-left-color:var(--green);}
+.ev-item.ev-deadline{border-left-color:var(--red);}
+.ev-item.ev-vtuber{border-left-color:var(--accent2);}
+.ev-item.ev-health{border-left-color:var(--pink);}
+.ev-item.ev-other{border-left-color:var(--accent);}
+.ev-time{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);flex-shrink:0;padding-top:1px;}
+.ev-title{flex:1;font-size:14px;font-weight:600;}
+.ev-note{font-size:12px;color:var(--muted);margin-top:2px;}
+.ev-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:0 4px;transition:color .15s;flex-shrink:0;}
+.ev-del:hover{color:var(--red);}
+.add-ev-btn{background:transparent;border:1px dashed var(--border2);border-radius:8px;padding:10px 14px;color:var(--muted);font-family:'Sarabun',sans-serif;font-size:13px;cursor:pointer;width:100%;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;}
+.add-ev-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* MONTH SELECTOR */
+.month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px;}
+.month-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);cursor:pointer;text-align:center;transition:all .15s;letter-spacing:1px;}
+.month-btn:hover{border-color:var(--accent2);color:var(--accent2);}
+.month-btn.cur-month{border-color:var(--accent);color:var(--accent);font-weight:700;}
+
+/* DIARY */
+.diary-layout{display:grid;grid-template-columns:220px 1fr;gap:16px;}
+@media(max-width:640px){.diary-layout{grid-template-columns:1fr;}}
+.diary-sidebar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;max-height:70vh;overflow-y:auto;}
+.diary-sidebar-title{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:10px;}
+.diary-entry-item{padding:9px 10px;border-radius:7px;cursor:pointer;margin-bottom:4px;border:1px solid transparent;transition:all .15s;}
+.diary-entry-item:hover{background:var(--surface2);}
+.diary-entry-item.active{background:rgba(123,104,238,.12);border-color:var(--accent2);}
+.diary-entry-date{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);margin-bottom:2px;}
+.diary-entry-preview{font-size:12px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:180px;}
+.diary-entry-mood{font-size:14px;margin-right:4px;}
+.diary-main{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;}
+.diary-date-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.diary-date-sel{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'Space Mono',monospace;font-size:12px;outline:none;cursor:pointer;}
+.diary-date-sel:focus{border-color:var(--accent2);}
+.mood-row{display:flex;gap:8px;flex-wrap:wrap;}
+.mood-btn{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;font-size:18px;cursor:pointer;transition:all .15s;}
+.mood-btn:hover,.mood-btn.sel{background:var(--surface2);border-color:var(--accent2);transform:scale(1.1);}
+.diary-textarea{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:14px;line-height:1.7;min-height:220px;resize:vertical;outline:none;transition:border-color .2s;width:100%;}
+.diary-textarea:focus{border-color:var(--accent2);}
+.diary-textarea::placeholder{color:var(--muted);}
+.diary-actions{display:flex;gap:8px;justify-content:flex-end;align-items:center;}
+.diary-char{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-right:auto;}
+.diary-tags-input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:12px;outline:none;flex:1;min-width:100px;}
+.diary-tags-input::placeholder{color:var(--muted);}
+
+/* WEEKLY */
+.week-nav-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;flex-wrap:wrap;}
+.week-nav-title{font-family:'Space Mono',monospace;font-size:12px;color:var(--text);font-weight:700;}
+.wbtn{background:var(--surface);border:1px solid var(--border2);border-radius:8px;color:var(--text);padding:7px 13px;font-family:'Space Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;}
+.wbtn:hover{border-color:var(--accent);color:var(--accent);}
+.day-tabs{display:flex;gap:5px;margin-bottom:16px;flex-wrap:wrap;}
+.day-tab{padding:7px 12px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Space Mono',monospace;font-size:9px;cursor:pointer;transition:all .15s;letter-spacing:1px;}
+.day-tab:hover{border-color:var(--border2);color:var(--text);}
+.day-tab.active{background:var(--accent);border-color:var(--accent);color:#000;font-weight:700;}
+.day-tab.today-t{border-color:var(--accent2)!important;color:var(--accent2)!important;}
+.day-tab.active.today-t{background:var(--accent2)!important;border-color:var(--accent2)!important;color:#fff!important;}
+.slot-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden;margin-bottom:5px;}
+.slot-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;}
+.slot-card.cat-work::before{background:var(--work);}
+.slot-card.cat-english::before{background:var(--english);}
+.slot-card.cat-skill::before{background:var(--skill);}
+.slot-card.cat-exercise::before{background:var(--exercise);}
+.slot-card.cat-vtuber::before{background:var(--vtuber);}
+.slot-card.cat-personal::before{background:var(--personal);}
+.slot-card.cat-morning::before{background:var(--morning);}
+.slot-card.cat-freelance::before{background:var(--freelance);}
+.slot-badge{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:3px 7px;white-space:nowrap;flex-shrink:0;}
+.slot-name{flex:1;font-size:13px;font-weight:500;}
+.slot-cat-pill{font-family:'Space Mono',monospace;font-size:9px;padding:2px 7px;border-radius:20px;background:var(--surface2);color:var(--muted);flex-shrink:0;}
+.slot-acts{display:flex;gap:3px;flex-shrink:0;}
+.slbtn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--muted);cursor:pointer;font-size:11px;padding:3px 8px;transition:all .15s;}
+.slbtn:hover{border-color:var(--accent2);color:var(--accent2);}
+.slbtn.del:hover{border-color:var(--red);color:var(--red);}
+.add-slot-btn{background:transparent;border:1px dashed var(--border2);border-radius:10px;padding:11px;color:var(--muted);font-family:'Sarabun',sans-serif;font-size:13px;cursor:pointer;width:100%;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;}
+.add-slot-btn:hover{border-color:var(--accent);color:var(--accent);}
+.week-view-all{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.wgh{display:grid;grid-template-columns:52px repeat(7,1fr);background:var(--surface2);border-bottom:1px solid var(--border);}
+.wgh-c{padding:8px 4px;font-family:'Space Mono',monospace;font-size:9px;text-align:center;color:var(--muted);letter-spacing:1px;}
+.wgh-c.tc{color:var(--accent);font-weight:700;}
+.week-row{display:grid;grid-template-columns:52px repeat(7,1fr);border-bottom:1px solid var(--border);}
+.week-row:last-child{border-bottom:none;}
+.wrt{padding:5px 6px;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);border-right:1px solid var(--border);background:var(--surface2);}
+.wrc{padding:2px;border-right:1px solid var(--border);min-height:26px;}
+.wrc:last-child{border-right:none;}
+.wchip{border-radius:3px;padding:2px 5px;font-size:9px;font-weight:600;margin-bottom:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;opacity:.85;}
+.wchip:hover{opacity:1;}
+.wchip.cat-work{background:rgba(45,106,159,.5);color:#a8d4ff;}
+.wchip.cat-english{background:rgba(30,138,94,.5);color:#a8ffda;}
+.wchip.cat-skill{background:rgba(160,92,30,.5);color:#ffd4a8;}
+.wchip.cat-exercise{background:rgba(138,30,58,.5);color:#ffa8c0;}
+.wchip.cat-vtuber{background:rgba(58,30,138,.5);color:#c4a8ff;}
+.wchip.cat-personal{background:rgba(30,74,58,.5);color:#a8ffd4;}
+.wchip.cat-morning{background:rgba(90,58,0,.5);color:#ffd88a;}
+.wchip.cat-freelance{background:rgba(123,63,160,.5);color:#d4a8ff;}
+
+/* HABITS */
+.habit-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+.habit-week{display:flex;gap:4px;flex-wrap:wrap;}
+.habit-day{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:8px;cursor:pointer;transition:all .15s;border:1px solid var(--border);color:var(--muted);}
+.habit-day.done{background:var(--green);color:#000;border-color:var(--green);font-weight:700;}
+.habit-day.today{border-color:var(--accent);color:var(--accent);}
+.habit-day.done.today{background:var(--green);border-color:var(--green);color:#000;}
+
+/* TODO */
+.todo-toolbar{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap;}
+.ti{flex:1;min-width:130px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 14px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:13px;outline:none;transition:border-color .2s;}
+.ti:focus{border-color:var(--accent2);}
+.ti::placeholder{color:var(--muted);}
+.tsel{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 11px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:12px;outline:none;cursor:pointer;}
+.tadd{background:var(--accent);border:none;border-radius:9px;padding:10px 18px;color:#000;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;cursor:pointer;transition:opacity .2s;white-space:nowrap;}
+.tadd:hover{opacity:.85;}
+.todo-filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center;}
+.fbtn{padding:5px 12px;border-radius:20px;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .15s;}
+.fbtn.active,.fbtn:hover{border-color:var(--accent2);color:var(--accent2);background:rgba(123,104,238,.1);}
+.cmbtn{padding:5px 12px;border-radius:20px;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .15s;margin-left:auto;}
+.cmbtn:hover{border-color:var(--accent);color:var(--accent);}
+.todo-item{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:9px;transition:all .2s;margin-bottom:5px;flex-wrap:wrap;}
+.todo-item.di{opacity:.4;}
+.tcheck{width:19px;height:19px;border-radius:5px;border:2px solid var(--border2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;transition:all .15s;}
+.tcheck.chk{background:var(--green);border-color:var(--green);color:#000;}
+.ttext{flex:1;font-size:13px;min-width:80px;}
+.ttext.sk{text-decoration:line-through;color:var(--muted);}
+.tmeta{display:flex;gap:5px;align-items:center;flex-shrink:0;flex-wrap:wrap;}
+.tcat{font-family:'Space Mono',monospace;font-size:8px;padding:2px 7px;border-radius:20px;background:var(--surface2);color:var(--muted);}
+.ttimeb{font-family:'Space Mono',monospace;font-size:9px;color:var(--orange);background:rgba(251,146,60,.1);border:1px solid rgba(251,146,60,.3);padding:2px 7px;border-radius:20px;}
+.tdurb{font-family:'Space Mono',monospace;font-size:9px;color:var(--blue);background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.3);padding:2px 7px;border-radius:20px;}
+.tdel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 5px;transition:color .2s;}
+.tdel:hover{color:var(--red);}
+.tgh{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);padding:6px 0 3px;border-bottom:1px solid var(--border);margin-top:7px;margin-bottom:4px;}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+.slabel{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:7px;text-transform:uppercase;}
+.sval{font-family:'Space Mono',monospace;font-size:26px;font-weight:700;color:var(--text);line-height:1;}
+.ssub{font-size:11px;color:var(--muted);margin-top:4px;}
+.wchart{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px;}
+.wct{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:14px;}
+.chart-bars{display:flex;gap:7px;align-items:flex-end;height:72px;}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.chart-bar-wrap{flex:1;width:100%;display:flex;align-items:flex-end;}
+.chart-bar{width:100%;background:var(--accent2);border-radius:3px 3px 0 0;min-height:2px;transition:height .5s ease;opacity:.7;}
+.chart-bar.tb{background:var(--accent);opacity:1;}
+.chart-day-label{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:24px;width:100%;max-width:430px;max-height:92vh;overflow-y:auto;}
+.modal-title{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:2px;color:var(--accent);margin-bottom:18px;}
+.modal label{font-size:11px;color:var(--muted);display:block;margin-bottom:3px;margin-top:11px;font-family:'Space Mono',monospace;}
+.modal input,.modal select,.modal textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:13px;outline:none;display:block;}
+.modal input:focus,.modal select:focus,.modal textarea:focus{border-color:var(--accent2);}
+.modal-btns{display:flex;gap:7px;justify-content:flex-end;margin-top:16px;}
+.bcn{padding:8px 16px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Space Mono',monospace;font-size:10px;cursor:pointer;}
+.bco{padding:8px 16px;border-radius:7px;border:none;background:var(--accent);color:#000;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;cursor:pointer;}
+.day-checkboxes{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
+.day-cb{padding:5px 9px;border-radius:5px;border:1px solid var(--border);font-family:'Space Mono',monospace;font-size:9px;cursor:pointer;color:var(--muted);transition:all .15s;user-select:none;}
+.day-cb.selected{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+.cat-list-item{display:flex;align-items:center;gap:7px;padding:7px 9px;background:var(--surface2);border-radius:7px;margin-bottom:5px;}
+.ev-type-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;}
+.evtype-btn{padding:5px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:9px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.evtype-btn.sel{font-weight:700;}
+.evtype-btn.ev-work.sel{background:rgba(96,165,250,.2);border-color:var(--blue);color:var(--blue);}
+.evtype-btn.ev-personal.sel{background:rgba(74,222,128,.2);border-color:var(--green);color:var(--green);}
+.evtype-btn.ev-deadline.sel{background:rgba(248,113,113,.2);border-color:var(--red);color:var(--red);}
+.evtype-btn.ev-vtuber.sel{background:rgba(123,104,238,.2);border-color:var(--accent2);color:var(--accent2);}
+.evtype-btn.ev-health.sel{background:rgba(244,114,182,.2);border-color:var(--pink);color:var(--pink);}
+.evtype-btn.ev-other.sel{background:rgba(200,169,110,.2);border-color:var(--accent);color:var(--accent);}
+
+/* NOTIF */
+.notif-container{position:fixed;top:68px;right:16px;z-index:999;display:flex;flex-direction:column;gap:7px;pointer-events:none;}
+.notif{background:var(--surface2);border:1px solid var(--accent);border-radius:11px;padding:13px 16px;min-width:260px;max-width:320px;pointer-events:all;animation:slideIn .3s ease;position:relative;overflow:hidden;}
+.notif::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent);}
+@keyframes slideIn{from{transform:translateX(120%);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes slideOut{from{transform:translateX(0);opacity:1;}to{transform:translateX(120%);opacity:0;}}
+.notif.hiding{animation:slideOut .3s ease forwards;}
+.notif-title{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--accent);margin-bottom:3px;}
+.notif-body{font-size:13px;font-weight:600;color:var(--text);}
+.notif-time{font-size:11px;color:var(--muted);margin-top:1px;}
+.notif-close{position:absolute;top:7px;right:9px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;}
+.empty{text-align:center;padding:36px 16px;color:var(--muted);font-size:13px;}
+.empty-icon{font-size:28px;margin-bottom:7px;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">HINHIN<span> / 2026</span></div>
+  <div class="clock" id="clock">00:00:00</div>
+  <div class="date-label" id="dateLabel">—</div>
+</div>
+<div class="nav">
+  <button class="nav-tab active" onclick="switchTab('today',this)">TODAY</button>
+  <button class="nav-tab" onclick="switchTab('calendar',this)">CALENDAR</button>
+  <button class="nav-tab" onclick="switchTab('weekly',this)">WEEKLY</button>
+  <button class="nav-tab" onclick="switchTab('diary',this)">DIARY</button>
+  <button class="nav-tab" onclick="switchTab('habits',this)">HABITS</button>
+  <button class="nav-tab" onclick="switchTab('todo',this)">TO-DO</button>
+  <button class="nav-tab" onclick="switchTab('stats',this)">STATS</button>
+</div>
+
+<div class="main">
+
+<!-- TODAY -->
+<div class="tab-content active" id="tab-today">
+  <div class="today-header">
+    <div><div class="today-title" id="todayTitle">—</div><div class="today-sub" id="todaySub">—</div></div>
+    <div>
+      <div style="font-size:11px;color:var(--muted);text-align:right;margin-bottom:3px;">ทำไปแล้ว</div>
+      <div style="font-family:'Space Mono',monospace;font-size:20px;font-weight:700;text-align:right;" id="todayProgress">0/0</div>
+      <div class="progress-wrap" style="width:110px;margin-top:5px;"><div class="progress-bar" id="todayPB" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="current-banner">
+    <div class="current-dot"></div>
+    <div style="flex:1"><div class="current-lbl">ตอนนี้ควรทำ</div><div class="current-activity" id="curAct">—</div></div>
+    <div class="current-time-r" id="curTime">—</div>
+  </div>
+  <!-- Today's events -->
+  <div id="todayEvents" style="margin-bottom:14px;"></div>
+  <div class="sec">ตารางวันนี้</div>
+  <div class="sched-list" id="schedList"></div>
+</div>
+
+<!-- CALENDAR -->
+<div class="tab-content" id="tab-calendar">
+  <div class="cal-header">
+    <div class="cal-title" id="calTitle">—</div>
+    <button class="cal-nav-btn" onclick="calNav(-1)">◀</button>
+    <button class="cal-nav-btn" onclick="goToday()">วันนี้</button>
+    <button class="cal-nav-btn" onclick="calNav(1)">▶</button>
+  </div>
+  <!-- Month quick-jump -->
+  <div class="month-grid" id="monthGrid"></div>
+  <div class="cal-grid">
+    <div class="cal-weekdays">
+      <div class="cal-wd">SUN</div><div class="cal-wd">MON</div><div class="cal-wd">TUE</div>
+      <div class="cal-wd">WED</div><div class="cal-wd">THU</div><div class="cal-wd">FRI</div><div class="cal-wd">SAT</div>
+    </div>
+    <div class="cal-days" id="calDays"></div>
+  </div>
+  <div class="cal-detail" id="calDetail">
+    <div class="cal-detail-date" id="calDetailDate">เลือกวันเพื่อดูรายละเอียด</div>
+    <div id="calEventList"></div>
+    <button class="add-ev-btn" onclick="openAddEvent()">＋ เพิ่มนัดหมาย / เหตุการณ์</button>
+  </div>
+</div>
+
+<!-- WEEKLY -->
+<div class="tab-content" id="tab-weekly">
+  <div class="week-nav-row">
+    <div class="week-nav-title" id="weekNavTitle">—</div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;">
+      <button class="wbtn" onclick="toggleWeekView()">⊞ ภาพรวม</button>
+      <button class="wbtn" onclick="openAddSlot()">＋ เพิ่ม slot</button>
+    </div>
+  </div>
+  <div class="day-tabs" id="dayTabs"></div>
+  <div id="dayDetail"><div id="slotList"></div><button class="add-slot-btn" onclick="openAddSlot()">＋ เพิ่มกิจกรรมในวันนี้</button></div>
+  <div id="weekOverview" style="display:none;"></div>
+</div>
+
+<!-- DIARY -->
+<div class="tab-content" id="tab-diary">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div class="today-title" style="font-size:26px;">บันทึกส่วนตัว</div>
+    <button class="wbtn" onclick="newDiaryEntry()">＋ เขียนใหม่</button>
+  </div>
+  <div class="diary-layout">
+    <div class="diary-sidebar">
+      <div class="diary-sidebar-title">บันทึกทั้งหมด</div>
+      <div id="diarySidebar"></div>
+    </div>
+    <div class="diary-main" id="diaryMain">
+      <div class="diary-date-row">
+        <label style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin:0;">วันที่</label>
+        <input type="date" class="diary-date-sel" id="diaryDate" min="2026-01-01" max="2026-12-31">
+      </div>
+      <div>
+        <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:6px;">อารมณ์วันนี้</div>
+        <div class="mood-row" id="moodRow">
+          <button class="mood-btn" data-mood="😊" onclick="selMood(this)">😊</button>
+          <button class="mood-btn" data-mood="😌" onclick="selMood(this)">😌</button>
+          <button class="mood-btn" data-mood="😐" onclick="selMood(this)">😐</button>
+          <button class="mood-btn" data-mood="😔" onclick="selMood(this)">😔</button>
+          <button class="mood-btn" data-mood="😤" onclick="selMood(this)">😤</button>
+          <button class="mood-btn" data-mood="😴" onclick="selMood(this)">😴</button>
+          <button class="mood-btn" data-mood="🤩" onclick="selMood(this)">🤩</button>
+          <button class="mood-btn" data-mood="😰" onclick="selMood(this)">😰</button>
+        </div>
+      </div>
+      <textarea class="diary-textarea" id="diaryText" placeholder="เขียนบันทึกของวันนี้...&#10;&#10;ความรู้สึก ความคิด สิ่งที่เกิดขึ้น หรืออะไรก็ได้ที่อยากจำ" oninput="updateCharCount()"></textarea>
+      <div>
+        <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:6px;">แท็ก (คั่นด้วยจุลภาค)</div>
+        <input class="diary-tags-input" id="diaryTags" placeholder="เช่น งาน, ครอบครัว, VTuber">
+      </div>
+      <div class="diary-actions">
+        <div class="diary-char" id="charCount">0 ตัวอักษร</div>
+        <button class="bcn" onclick="deleteDiaryEntry()">ลบ</button>
+        <button class="bco" onclick="saveDiary()">💾 บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HABITS -->
+<div class="tab-content" id="tab-habits">
+  <div class="sec">HABIT TRACKER — 7 วันที่ผ่านมา</div>
+  <div id="habitsGrid"></div>
+  <button class="add-slot-btn" onclick="openAddHabit()">＋ เพิ่ม Habit ใหม่</button>
+</div>
+
+<!-- TODO -->
+<div class="tab-content" id="tab-todo">
+  <div class="todo-toolbar">
+    <input class="ti" id="todoInput" placeholder="เพิ่ม task ใหม่..." onkeydown="if(event.key==='Enter')addTodo()">
+    <select class="tsel" id="todoCatSel"></select>
+    <input class="ti" type="time" id="todoTime" style="width:110px;flex:none;">
+    <input class="ti" type="number" id="todoDur" placeholder="นาที" min="5" max="480" style="width:75px;flex:none;">
+    <button class="tadd" onclick="addTodo()">ADD</button>
+  </div>
+  <div class="todo-filters">
+    <button class="fbtn active" onclick="setFilter('all',this)">ทั้งหมด</button>
+    <button class="fbtn" onclick="setFilter('active',this)">ยังไม่ทำ</button>
+    <button class="fbtn" onclick="setFilter('done',this)">เสร็จแล้ว</button>
+    <button class="fbtn" onclick="setFilter('timed',this)">มีเวลา</button>
+    <button class="cmbtn" onclick="openCatMgr()">⚙ หมวดหมู่</button>
+  </div>
+  <div id="todoList"></div>
+</div>
+
+<!-- STATS -->
+<div class="tab-content" id="tab-stats">
+  <div class="sec">OVERVIEW</div>
+  <div class="stats-grid" id="statsGrid"></div>
+  <div class="wchart"><div class="wct">HABIT COMPLETION — 7 วันที่ผ่านมา</div><div class="chart-bars" id="chartBars"></div></div>
+  <div class="sec">HABITS SUMMARY</div>
+  <div id="habitsSummary"></div>
+</div>
+
+</div><!-- /main -->
+
+<!-- NOTIF -->
+<div class="notif-container" id="notifContainer"></div>
+
+<!-- MODAL: Slot -->
+<div class="modal-overlay" id="slotModal">
+  <div class="modal">
+    <div class="modal-title" id="slotModalTitle">เพิ่ม SLOT</div>
+    <input type="hidden" id="editSlotId">
+    <label>ชื่อกิจกรรม</label><input id="slotName" placeholder="เช่น ออกกำลังกาย">
+    <label>เวลาเริ่ม</label><input id="slotStart" type="time">
+    <label>เวลาสิ้นสุด</label><input id="slotEnd" type="time">
+    <label>หมวดหมู่</label>
+    <select id="slotCat">
+      <option value="morning">Morning Routine</option><option value="work">งาน GDH</option>
+      <option value="freelance">Freelance</option><option value="english">ภาษาอังกฤษ</option>
+      <option value="skill">เพิ่มทักษะ</option><option value="exercise">ออกกำลังกาย</option>
+      <option value="vtuber">VTuber</option><option value="personal">ส่วนตัว</option>
+    </select>
+    <label>วันที่ใช้</label>
+    <div class="day-checkboxes" id="slotDays">
+      <div class="day-cb" data-d="1" onclick="toggleDayCb(this)">จ</div>
+      <div class="day-cb" data-d="2" onclick="toggleDayCb(this)">อ</div>
+      <div class="day-cb" data-d="3" onclick="toggleDayCb(this)">พ</div>
+      <div class="day-cb" data-d="4" onclick="toggleDayCb(this)">พฤ</div>
+      <div class="day-cb" data-d="5" onclick="toggleDayCb(this)">ศ</div>
+      <div class="day-cb" data-d="6" onclick="toggleDayCb(this)">ส</div>
+      <div class="day-cb" data-d="0" onclick="toggleDayCb(this)">อา</div>
+    </div>
+    <div class="modal-btns"><button class="bcn" onclick="closeModal('slotModal')">ยกเลิก</button><button class="bco" onclick="confirmSlot()">บันทึก</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Event -->
+<div class="modal-overlay" id="eventModal">
+  <div class="modal">
+    <div class="modal-title" id="eventModalTitle">เพิ่มนัดหมาย</div>
+    <input type="hidden" id="editEventId">
+    <label>ชื่อเหตุการณ์</label><input id="evTitle" placeholder="เช่น ประชุม GDH, วันเกิดแม่">
+    <label>วันที่</label><input id="evDate" type="date" min="2026-01-01" max="2026-12-31">
+    <label>เวลา (ไม่บังคับ)</label><input id="evTime" type="time">
+    <label>ประเภท</label>
+    <div class="ev-type-row" id="evTypeRow">
+      <button class="evtype-btn ev-work" onclick="selEvType(this,'ev-work')">💼 งาน</button>
+      <button class="evtype-btn ev-personal" onclick="selEvType(this,'ev-personal')">🏠 ส่วนตัว</button>
+      <button class="evtype-btn ev-deadline" onclick="selEvType(this,'ev-deadline')">🔴 Deadline</button>
+      <button class="evtype-btn ev-vtuber" onclick="selEvType(this,'ev-vtuber')">🦊 VTuber</button>
+      <button class="evtype-btn ev-health" onclick="selEvType(this,'ev-health')">💊 สุขภาพ</button>
+      <button class="evtype-btn ev-other" onclick="selEvType(this,'ev-other')">⭐ อื่นๆ</button>
+    </div>
+    <label>หมายเหตุ (ไม่บังคับ)</label>
+    <textarea id="evNote" style="height:70px;" placeholder="รายละเอียดเพิ่มเติม..."></textarea>
+    <div class="modal-btns"><button class="bcn" onclick="closeModal('eventModal')">ยกเลิก</button><button class="bco" onclick="confirmEvent()">บันทึก</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Habit -->
+<div class="modal-overlay" id="habitModal">
+  <div class="modal">
+    <div class="modal-title">เพิ่ม HABIT</div>
+    <label>ชื่อ habit</label><input id="habitName" placeholder="เช่น อ่านหนังสือ">
+    <label>Emoji</label><input id="habitIcon" placeholder="📚">
+    <div class="modal-btns"><button class="bcn" onclick="closeModal('habitModal')">ยกเลิก</button><button class="bco" onclick="confirmAddHabit()">เพิ่ม</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Cat -->
+<div class="modal-overlay" id="catModal">
+  <div class="modal">
+    <div class="modal-title">หมวดหมู่ TO-DO</div>
+    <div id="catList" style="margin-bottom:14px;"></div>
+    <div style="display:flex;gap:7px;">
+      <input id="newCatInput" placeholder="ชื่อหมวดใหม่" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 11px;color:var(--text);font-family:'Sarabun',sans-serif;font-size:13px;outline:none;">
+      <button class="bco" onclick="addTodoCat()">เพิ่ม</button>
+    </div>
+    <div class="modal-btns"><button class="bcn" onclick="closeModal('catModal')">ปิด</button></div>
+  </div>
+</div>
+
+<script>
+// ── STORAGE ──
+const S={get:k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+
+// ── CONSTANTS ──
+const DAY_TH=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'];
+const DAY_EN=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const DAY_SH=['อา','จ','อ','พ','พฤ','ศ','ส'];
+const MONTHS_TH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const MONTHS_SH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+// ── DEFAULT SCHEDULE ──
+const DEF_SCH=[
+  {id:'s1',days:[1,2,3,4],start:'08:00',end:'09:00',name:'Morning Routine + Planner',cat:'morning'},
+  {id:'s2',days:[1,2,3,4],start:'09:00',end:'10:00',name:'เดินทาง / Podcast',cat:'morning'},
+  {id:'s3',days:[1,2,3,4],start:'10:00',end:'18:00',name:'GDH Office',cat:'work'},
+  {id:'s4',days:[1,2,3,4],start:'18:00',end:'19:00',name:'เดินทางกลับ / Podcast',cat:'morning'},
+  {id:'s5',days:[1,2,3,4],start:'19:00',end:'20:00',name:'ทำกับข้าว / พัก',cat:'personal'},
+  {id:'s6',days:[1,3,4],start:'20:00',end:'21:00',name:'ภาษาอังกฤษ (1 ชม.)',cat:'english'},
+  {id:'s7',days:[2],start:'20:00',end:'22:00',name:'VTuber ไลฟ์ (2 ชม.)',cat:'vtuber'},
+  {id:'s8',days:[1,3,4],start:'21:00',end:'22:00',name:'Planner / บัญชี',cat:'personal'},
+  {id:'s9',days:[1,2,3,4],start:'22:00',end:'23:00',name:'อ่านหนังสือ',cat:'personal'},
+  {id:'s10',days:[1,2,3,4],start:'23:00',end:'00:00',name:'เวลาของแฟน / Wind Down',cat:'personal'},
+  {id:'s11',days:[5],start:'08:00',end:'09:00',name:'Morning Routine',cat:'morning'},
+  {id:'s12',days:[5],start:'09:00',end:'13:00',name:'Freelance',cat:'freelance'},
+  {id:'s13',days:[5],start:'13:00',end:'14:00',name:'พักเที่ยง',cat:'personal'},
+  {id:'s14',days:[5],start:'14:00',end:'18:00',name:'Freelance',cat:'freelance'},
+  {id:'s15',days:[5],start:'18:00',end:'19:00',name:'ออกกำลังกาย (1 ชม.)',cat:'exercise'},
+  {id:'s16',days:[5],start:'19:00',end:'20:00',name:'ทำกับข้าว / พัก',cat:'personal'},
+  {id:'s17',days:[5],start:'20:00',end:'22:00',name:'VTuber ไลฟ์ (2 ชม.)',cat:'vtuber'},
+  {id:'s18',days:[5],start:'22:00',end:'23:00',name:'Planner / อ่านหนังสือ',cat:'personal'},
+  {id:'s19',days:[5],start:'23:00',end:'00:00',name:'เวลาของแฟน / Wind Down',cat:'personal'},
+  {id:'s20',days:[6],start:'08:00',end:'09:00',name:'Morning Routine',cat:'morning'},
+  {id:'s21',days:[6],start:'09:00',end:'13:00',name:'Freelance',cat:'freelance'},
+  {id:'s22',days:[6],start:'13:00',end:'14:00',name:'พักเที่ยง',cat:'personal'},
+  {id:'s23',days:[6],start:'14:00',end:'17:00',name:'Freelance',cat:'freelance'},
+  {id:'s24',days:[6],start:'17:00',end:'18:00',name:'ออกกำลังกาย (1 ชม.)',cat:'exercise'},
+  {id:'s25',days:[6],start:'18:00',end:'02:00',name:'เที่ยวเล่น / เวลาแฟน',cat:'personal'},
+  {id:'s26',days:[0],start:'09:00',end:'10:00',name:'Morning Routine (ช้าๆ)',cat:'morning'},
+  {id:'s27',days:[0],start:'10:00',end:'11:00',name:'งานบ้าน / จัดห้อง',cat:'personal'},
+  {id:'s28',days:[0],start:'11:00',end:'13:00',name:'ภาษาอังกฤษ (2 ชม.)',cat:'english'},
+  {id:'s29',days:[0],start:'13:00',end:'14:00',name:'พักเที่ยง',cat:'personal'},
+  {id:'s30',days:[0],start:'14:00',end:'17:00',name:'ชั่วโมงเพิ่มทักษะ (3 ชม.)',cat:'skill'},
+  {id:'s31',days:[0],start:'17:00',end:'18:00',name:'งานบ้าน / จัดห้อง',cat:'personal'},
+  {id:'s32',days:[0],start:'18:00',end:'19:00',name:'ออกกำลังกาย (1 ชม.)',cat:'exercise'},
+  {id:'s33',days:[0],start:'19:00',end:'20:00',name:'ทำกับข้าว / พัก',cat:'personal'},
+  {id:'s34',days:[0],start:'20:00',end:'21:00',name:'Planner / บัญชี',cat:'personal'},
+  {id:'s35',days:[0],start:'21:00',end:'22:00',name:'อ่านหนังสือ',cat:'personal'},
+  {id:'s36',days:[0],start:'22:00',end:'00:00',name:'เวลาของแฟน / Wind Down',cat:'personal'},
+];
+const DEF_HABITS=[{id:'h1',name:'ภาษาอังกฤษ',icon:'🇬🇧'},{id:'h2',name:'ออกกำลังกาย',icon:'🏃'},{id:'h3',name:'อ่านหนังสือ',icon:'📚'},{id:'h4',name:'Planner/บัญชี',icon:'📒'},{id:'h5',name:'VTuber ไลฟ์',icon:'🦊'}];
+const DEF_CATS=['งาน','เรียน','VTuber','ส่วนตัว','อินการเมือง','บ้าน','อื่นๆ'];
+
+// ── STATE ──
+let schedule=S.get('schedule')||DEF_SCH;
+let habits=S.get('habits')||DEF_HABITS;
+let habitLog=S.get('habitLog')||{};
+let todos=S.get('todos')||[];
+let todoCats=S.get('todoCats')||DEF_CATS;
+let schedDone=S.get('schedDone')||{};
+let notifFired=S.get('notifFired')||{};
+let events=S.get('events')||[];  // {id,date,time?,title,type,note?}
+let diary=S.get('diary')||{};    // {'2026-01-15':{mood,text,tags}}
+let todoFilter='all';
+let selWeekDay=new Date().getDay();
+let weekViewAll=false;
+let calYear=2026,calMonth=new Date().getMonth();
+let selCalDate=fmtDate(new Date());
+let curDiaryDate=fmtDate(new Date());
+let selectedEvType='ev-other';
+let curDiaryMood='';
+
+// ── HELPERS ──
+function fmtDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function todayKey(){return fmtDate(new Date());}
+function timeToMins(t){if(!t)return 0;const[h,m]=t.split(':').map(Number);return h*60+m;}
+function nowMins(){const n=new Date();return n.getHours()*60+n.getMinutes();}
+function getSlotsForDay(dow){return schedule.filter(s=>s.days.includes(dow)).sort((a,b)=>timeToMins(a.start)-timeToMins(b.start));}
+function getSlotStatus(s){const nm=nowMins(),sm=timeToMins(s.start);let em=timeToMins(s.end);if(em===0)em=1440;if(nm>=sm&&nm<em)return'current';if(nm>=em)return'past';return'upcoming';}
+function fmtDur(m){if(m>=60){const h=Math.floor(m/60),r=m%60;return r?`${h}ชม.${r}น.`:`${h}ชม.`;}return`${m}น.`;}
+function parseDateStr(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
+function thDate(s){const d=parseDateStr(s);return`${d.getDate()} ${MONTHS_SH[d.getMonth()]} ${d.getFullYear()+543}`;}
+
+// ── CLOCK ──
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')}`;
+  document.getElementById('dateLabel').innerHTML=`${DAY_TH[n.getDay()]}<br>${n.getDate()} ${MONTHS_SH[n.getMonth()]} ${n.getFullYear()+543}`;
+}
+
+// ── TODAY ──
+function renderToday(){
+  const n=new Date(),dow=n.getDay(),key=todayKey();
+  document.getElementById('todayTitle').textContent=`วัน${DAY_TH[dow]}`;
+  document.getElementById('todaySub').textContent=`${n.getDate()} ${MONTHS_TH[n.getMonth()]} ${n.getFullYear()+543}`;
+  const slots=getSlotsForDay(dow),done=schedDone[key]||{};
+  const cur=slots.find(s=>getSlotStatus(s)==='current');
+  document.getElementById('curAct').textContent=cur?cur.name:'ไม่มีกิจกรรม';
+  document.getElementById('curTime').textContent=cur?`${cur.start}–${cur.end}`:'—';
+  const chk=slots.filter(s=>getSlotStatus(s)!=='upcoming');
+  const dc=chk.filter(s=>done[s.id]).length;
+  document.getElementById('todayProgress').textContent=`${dc}/${chk.length}`;
+  document.getElementById('todayPB').style.width=chk.length?`${dc/chk.length*100}%`:'0%';
+  // Today's events
+  const todayEvs=events.filter(e=>e.date===key);
+  const teEl=document.getElementById('todayEvents');
+  if(todayEvs.length){
+    teEl.innerHTML=`<div class="sec">นัดหมายวันนี้</div>`+todayEvs.map(e=>`
+      <div class="ev-item ${e.type}" style="margin-bottom:6px;">
+        <div class="ev-time">${e.time||'ทั้งวัน'}</div>
+        <div><div class="ev-title">${e.title}</div>${e.note?`<div class="ev-note">${e.note}</div>`:''}</div>
+      </div>`).join('');
+  }else{teEl.innerHTML='';}
+  // Schedule
+  const list=document.getElementById('schedList');
+  if(!slots.length){list.innerHTML='<div class="empty"><div class="empty-icon">🌙</div>ไม่มีตาราง</div>';return;}
+  list.innerHTML=slots.map(s=>{const st=getSlotStatus(s),chked=done[s.id]||false;
+    return`<div class="si ${st} cat-${s.cat}">
+      <div class="si-time">${s.start}–${s.end}</div>
+      <div class="si-name">${s.name}</div>
+      <div class="si-check ${chked?'chk':''}" onclick="toggleSched('${s.id}')">${chked?'✓':''}</div>
+    </div>`;}).join('');
+}
+function toggleSched(sid){const k=todayKey();if(!schedDone[k])schedDone[k]={};schedDone[k][sid]=!schedDone[k][sid];S.set('schedDone',schedDone);renderToday();renderStats();}
+
+// ── CALENDAR ──
+function renderCalendar(){
+  document.getElementById('calTitle').textContent=`${MONTHS_TH[calMonth]} 2026`;
+  // Month grid
+  document.getElementById('monthGrid').innerHTML=MONTHS_SH.map((m,i)=>`
+    <button class="month-btn ${i===calMonth?'cur-month':''}" onclick="jumpToMonth(${i})">${m}</button>`).join('');
+  // Build days
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const daysInPrev=new Date(calYear,calMonth,0).getDate();
+  const today=todayKey();
+  let html='';
+  // Prev month padding
+  for(let i=firstDay-1;i>=0;i--){
+    const d=daysInPrev-i;
+    html+=`<div class="cal-day other-month"><div class="cal-day-num">${d}</div></div>`;
+  }
+  // Current month
+  for(let d=1;d<=daysInMonth;d++){
+    const dateStr=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday=dateStr===today,isSel=dateStr===selCalDate;
+    const dayEvs=events.filter(e=>e.date===dateStr);
+    const chips=dayEvs.slice(0,3).map(e=>`<div class="cal-chip ${e.type}">${e.title.substring(0,10)}${e.title.length>10?'…':''}</div>`).join('');
+    html+=`<div class="cal-day ${isToday?'today':''} ${isSel?'selected':''}" onclick="selectCalDay('${dateStr}')">
+      <div class="cal-day-num">${d}</div>
+      ${chips}
+      ${dayEvs.length>3?`<div style="font-size:8px;color:var(--muted);font-family:'Space Mono',monospace;">+${dayEvs.length-3}</div>`:''}
+    </div>`;
+  }
+  // Next month padding
+  const total=firstDay+daysInMonth;const rem=(7-total%7)%7;
+  for(let d=1;d<=rem;d++)html+=`<div class="cal-day other-month"><div class="cal-day-num">${d}</div></div>`;
+  document.getElementById('calDays').innerHTML=html;
+  renderCalDetail();
+}
+function selectCalDay(d){selCalDate=d;renderCalendar();}
+function calNav(dir){calMonth+=dir;if(calMonth<0){calMonth=11;}if(calMonth>11){calMonth=0;}renderCalendar();}
+function goToday(){calMonth=new Date().getMonth();selCalDate=todayKey();renderCalendar();}
+function jumpToMonth(m){calMonth=m;renderCalendar();}
+function renderCalDetail(){
+  const d=parseDateStr(selCalDate);
+  document.getElementById('calDetailDate').textContent=`${d.getDate()} ${MONTHS_TH[d.getMonth()]} ${calYear+543} — ${DAY_TH[d.getDay()]}`;
+  const dayEvs=events.filter(e=>e.date===selCalDate).sort((a,b)=>(a.time||'25:00').localeCompare(b.time||'25:00'));
+  const el=document.getElementById('calEventList');
+  if(!dayEvs.length){el.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0;">ยังไม่มีนัดหมาย</div>';return;}
+  el.innerHTML=dayEvs.map(e=>`
+    <div class="ev-item ${e.type}">
+      <div class="ev-time">${e.time||'ทั้งวัน'}</div>
+      <div style="flex:1"><div class="ev-title">${e.title}</div>${e.note?`<div class="ev-note">${e.note}</div>`:''}</div>
+      <button class="ev-del" onclick="deleteEvent('${e.id}')">×</button>
+    </div>`).join('');
+}
+// Event CRUD
+function openAddEvent(){
+  document.getElementById('eventModalTitle').textContent='เพิ่มนัดหมาย';
+  document.getElementById('editEventId').value='';
+  document.getElementById('evTitle').value='';
+  document.getElementById('evDate').value=selCalDate;
+  document.getElementById('evTime').value='';
+  document.getElementById('evNote').value='';
+  selectedEvType='ev-other';
+  document.querySelectorAll('.evtype-btn').forEach(b=>{b.classList.remove('sel');if(b.classList.contains('ev-other'))b.classList.add('sel');});
+  document.getElementById('eventModal').classList.add('open');
+}
+function selEvType2(el,type){selectedEvType=type;document.querySelectorAll('.evtype-btn').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');}
+// rename to avoid conflict
+function selEvType(el,type){selectedEvType=type;document.querySelectorAll('.evtype-btn').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');}
+function confirmEvent(){
+  const title=document.getElementById('evTitle').value.trim(),date=document.getElementById('evDate').value;
+  if(!title||!date)return alert('กรุณาใส่ชื่อและวันที่');
+  const eid=document.getElementById('editEventId').value;
+  const ev={id:eid||'ev'+Date.now(),title,date,time:document.getElementById('evTime').value||null,type:selectedEvType,note:document.getElementById('evNote').value.trim()||null};
+  if(eid)events=events.map(e=>e.id===eid?ev:e);else events.push(ev);
+  S.set('events',events);closeModal('eventModal');renderCalendar();renderToday();
+}
+function deleteEvent(id){if(!confirm('ลบนัดหมายนี้?'))return;events=events.filter(e=>e.id!==id);S.set('events',events);renderCalDetail();renderToday();}
+
+// ── WEEKLY ──
+function renderWeekly(){
+  const dow=new Date().getDay();
+  document.getElementById('weekNavTitle').textContent=`วัน${DAY_TH[selWeekDay]}`;
+  document.getElementById('dayTabs').innerHTML=DAY_TH.map((_,i)=>{
+    const isT=i===dow,isA=i===selWeekDay;
+    return`<button class="day-tab ${isA?'active':''} ${isT&&!isA?'today-t':''} ${isA&&isT?'active today-t':''}" onclick="selDay(${i})">${DAY_SH[i]}${isT?' ●':''}</button>`;
+  }).join('');
+  if(weekViewAll){renderWeekGrid();}else{renderDayDetail();}
+}
+function selDay(d){selWeekDay=d;weekViewAll=false;document.getElementById('dayDetail').style.display='';document.getElementById('weekOverview').style.display='none';renderWeekly();}
+function toggleWeekView(){weekViewAll=!weekViewAll;document.getElementById('dayDetail').style.display=weekViewAll?'none':'';document.getElementById('weekOverview').style.display=weekViewAll?'block':'none';if(weekViewAll)renderWeekGrid();}
+function renderDayDetail(){
+  const slots=getSlotsForDay(selWeekDay);
+  const list=document.getElementById('slotList');
+  if(!slots.length){list.innerHTML='<div class="empty"><div class="empty-icon">📭</div>ไม่มีกิจกรรม</div>';return;}
+  list.innerHTML=slots.map(s=>`<div class="slot-card cat-${s.cat}">
+    <div class="slot-badge">${s.start}–${s.end}</div>
+    <div class="slot-name">${s.name}</div>
+    <div class="slot-cat-pill">${s.cat}</div>
+    <div class="slot-acts">
+      <button class="slbtn" onclick="openEditSlot('${s.id}')">✎</button>
+      <button class="slbtn del" onclick="deleteSlot('${s.id}')">×</button>
+    </div>
+  </div>`).join('');
+}
+function renderWeekGrid(){
+  const hours=[];for(let h=6;h<24;h++)hours.push(`${String(h).padStart(2,'0')}:00`);
+  const dow=new Date().getDay();
+  const grid=`<div class="week-view-all">
+    <div class="wgh">${`<div class="wgh-c">เวลา</div>`+DAY_SH.map((d,i)=>`<div class="wgh-c ${i===dow?'tc':''}">${d}</div>`).join('')}</div>
+    ${hours.map(h=>{
+      const cells=Array.from({length:7},(_,d)=>{
+        const sl=getSlotsForDay(d).filter(s=>s.start===h||(timeToMins(s.start)<timeToMins(h)&&(timeToMins(s.end)>timeToMins(h)||(timeToMins(s.end)===0&&timeToMins(h)>=timeToMins(s.start)))));
+        return`<div class="wrc">${sl.map(s=>`<div class="wchip cat-${s.cat}" title="${s.name}" onclick="openEditSlot('${s.id}')">${s.name.substring(0,11)}${s.name.length>11?'…':''}</div>`).join('')}</div>`;
+      }).join('');
+      return`<div class="week-row"><div class="wrt">${h}</div>${cells}</div>`;
+    }).join('')}
+  </div>`;
+  document.getElementById('weekOverview').innerHTML=grid;
+}
+function openAddSlot(){
+  document.getElementById('slotModalTitle').textContent='เพิ่ม SLOT';
+  document.getElementById('editSlotId').value='';
+  document.getElementById('slotName').value='';
+  document.getElementById('slotStart').value='';
+  document.getElementById('slotEnd').value='';
+  document.getElementById('slotCat').value='personal';
+  document.querySelectorAll('.day-cb').forEach(cb=>cb.classList.toggle('selected',cb.dataset.d==selWeekDay));
+  document.getElementById('slotModal').classList.add('open');
+}
+function openEditSlot(sid){
+  const s=schedule.find(x=>x.id===sid);if(!s)return;
+  document.getElementById('slotModalTitle').textContent='แก้ไข SLOT';
+  document.getElementById('editSlotId').value=sid;
+  document.getElementById('slotName').value=s.name;
+  document.getElementById('slotStart').value=s.start;
+  document.getElementById('slotEnd').value=s.end;
+  document.getElementById('slotCat').value=s.cat;
+  document.querySelectorAll('.day-cb').forEach(cb=>cb.classList.toggle('selected',s.days.includes(Number(cb.dataset.d))));
+  document.getElementById('slotModal').classList.add('open');
+}
+function confirmSlot(){
+  const name=document.getElementById('slotName').value.trim(),start=document.getElementById('slotStart').value,end=document.getElementById('slotEnd').value,cat=document.getElementById('slotCat').value;
+  const days=[...document.querySelectorAll('.day-cb.selected')].map(cb=>Number(cb.dataset.d));
+  if(!name||!start||!end||!days.length)return alert('กรุณากรอกข้อมูลให้ครบ');
+  const eid=document.getElementById('editSlotId').value;
+  if(eid)schedule=schedule.map(s=>s.id===eid?{...s,name,start,end,cat,days}:s);
+  else schedule.push({id:'s'+Date.now(),days,start,end,name,cat});
+  S.set('schedule',schedule);closeModal('slotModal');renderWeekly();renderToday();
+}
+function deleteSlot(sid){if(!confirm('ลบ slot นี้?'))return;schedule=schedule.filter(s=>s.id!==sid);S.set('schedule',schedule);renderWeekly();renderToday();}
+function toggleDayCb(el){el.classList.toggle('selected');}
+
+// ── DIARY ──
+function renderDiarySidebar(){
+  const entries=Object.entries(diary).filter(([k])=>k.startsWith('2026')).sort((a,b)=>b[0].localeCompare(a[0]));
+  const el=document.getElementById('diarySidebar');
+  if(!entries.length){el.innerHTML='<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0;">ยังไม่มีบันทึก</div>';return;}
+  el.innerHTML=entries.map(([k,v])=>`
+    <div class="diary-entry-item ${k===curDiaryDate?'active':''}" onclick="loadDiaryEntry('${k}')">
+      <div class="diary-entry-date">${thDate(k)}</div>
+      <div><span class="diary-entry-mood">${v.mood||''}</span><span class="diary-entry-preview">${v.text?v.text.replace(/\n/g,' ').substring(0,30):'(ว่าง)'}</span></div>
+    </div>`).join('');
+}
+function loadDiaryEntry(k){
+  curDiaryDate=k;
+  const v=diary[k]||{};
+  document.getElementById('diaryDate').value=k;
+  document.getElementById('diaryText').value=v.text||'';
+  document.getElementById('diaryTags').value=v.tags||'';
+  curDiaryMood=v.mood||'';
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.toggle('sel',b.dataset.mood===curDiaryMood));
+  updateCharCount();renderDiarySidebar();
+}
+function newDiaryEntry(){
+  const today=todayKey();curDiaryDate=today;
+  document.getElementById('diaryDate').value=today;
+  document.getElementById('diaryText').value='';
+  document.getElementById('diaryTags').value='';
+  curDiaryMood='';
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('sel'));
+  updateCharCount();renderDiarySidebar();
+}
+function selMood(el){
+  curDiaryMood=el.dataset.mood;
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function saveDiary(){
+  const date=document.getElementById('diaryDate').value,text=document.getElementById('diaryText').value.trim(),tags=document.getElementById('diaryTags').value.trim();
+  if(!date)return alert('กรุณาเลือกวันที่');
+  diary[date]={mood:curDiaryMood,text,tags,savedAt:new Date().toISOString()};
+  curDiaryDate=date;S.set('diary',diary);renderDiarySidebar();
+  showNotif('💾 บันทึกแล้ว',`ไดอารี่วัน ${thDate(date)}`,'');
+}
+function deleteDiaryEntry(){
+  const date=document.getElementById('diaryDate').value;
+  if(!diary[date])return;
+  if(!confirm('ลบบันทึกวันนี้?'))return;
+  delete diary[date];S.set('diary',diary);newDiaryEntry();renderDiarySidebar();
+}
+function updateCharCount(){
+  const v=document.getElementById('diaryText').value;
+  document.getElementById('charCount').textContent=`${v.length} ตัวอักษร`;
+}
+
+// ── HABITS ──
+function renderHabits(){
+  const days7=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days7.push({key:fmtDate(d),label:DAY_EN[d.getDay()],isToday:i===0});}
+  const g=document.getElementById('habitsGrid');
+  if(!habits.length){g.innerHTML='<div class="empty"><div class="empty-icon">🌱</div>ยังไม่มี habit</div>';return;}
+  g.innerHTML=habits.map(h=>{
+    const streak=calcStreak(h.id);
+    const days=days7.map(d=>{const done=(habitLog[d.key]||{})[h.id];return`<div class="habit-day ${done?'done':''} ${d.isToday?'today':''}" onclick="toggleHabit('${h.id}','${d.key}')">${d.label}</div>`;}).join('');
+    return`<div class="habit-card">
+      <div style="font-size:22px;width:36px;text-align:center;flex-shrink:0;">${h.icon}</div>
+      <div style="flex:1;min-width:80px;"><div style="font-size:14px;font-weight:600;">${h.name}</div><div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);">streak <span style="color:var(--accent);font-weight:700;">${streak}</span> วัน</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:7px;"><div class="habit-week">${days}</div><button onclick="deleteHabit('${h.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:11px;">ลบ</button></div>
+    </div>`;}).join('');
+}
+function calcStreak(hid){let s=0;const d=new Date();while((habitLog[fmtDate(d)]||{})[hid]){s++;d.setDate(d.getDate()-1);}return s;}
+function toggleHabit(hid,dk){if(!habitLog[dk])habitLog[dk]={};habitLog[dk][hid]=!habitLog[dk][hid];S.set('habitLog',habitLog);renderHabits();renderStats();}
+function deleteHabit(hid){habits=habits.filter(h=>h.id!==hid);S.set('habits',habits);renderHabits();}
+function openAddHabit(){document.getElementById('habitModal').classList.add('open');}
+function confirmAddHabit(){
+  const name=document.getElementById('habitName').value.trim(),icon=document.getElementById('habitIcon').value.trim()||'⭐';
+  if(!name)return;habits.push({id:'h'+Date.now(),name,icon});S.set('habits',habits);
+  document.getElementById('habitName').value='';document.getElementById('habitIcon').value='';
+  closeModal('habitModal');renderHabits();
+}
+
+// ── TODO ──
+function buildCatSel(){document.getElementById('todoCatSel').innerHTML=todoCats.map(c=>`<option value="${c}">${c}</option>`).join('');}
+function renderTodos(){
+  let filtered=todos;
+  if(todoFilter==='active')filtered=todos.filter(t=>!t.done);
+  if(todoFilter==='done')filtered=todos.filter(t=>t.done);
+  if(todoFilter==='timed')filtered=todos.filter(t=>t.time||t.duration);
+  const list=document.getElementById('todoList');
+  if(!filtered.length){list.innerHTML='<div class="empty"><div class="empty-icon">✅</div>ไม่มี task</div>';return;}
+  const groups={};filtered.forEach(t=>{if(!groups[t.cat])groups[t.cat]=[];groups[t.cat].push(t);});
+  list.innerHTML=Object.entries(groups).map(([cat,items])=>`
+    <div class="tgh">${cat} (${items.length})</div>
+    ${items.map(t=>`<div class="todo-item ${t.done?'di':''}">
+      <div class="tcheck ${t.done?'chk':''}" onclick="toggleTodo('${t.id}')">${t.done?'✓':''}</div>
+      <div class="ttext ${t.done?'sk':''}">${t.text}</div>
+      <div class="tmeta"><div class="tcat">${t.cat}</div>${t.time?`<div class="ttimeb">🕐${t.time}</div>`:''} ${t.duration?`<div class="tdurb">⏱${fmtDur(t.duration)}</div>`:''}</div>
+      <button class="tdel" onclick="deleteTodo('${t.id}')">×</button>
+    </div>`).join('')}`).join('');
+}
+function addTodo(){
+  const text=document.getElementById('todoInput').value.trim();if(!text)return;
+  todos.unshift({id:'t'+Date.now(),text,cat:document.getElementById('todoCatSel').value,done:false,time:document.getElementById('todoTime').value||null,duration:parseInt(document.getElementById('todoDur').value)||null});
+  S.set('todos',todos);document.getElementById('todoInput').value='';document.getElementById('todoTime').value='';document.getElementById('todoDur').value='';
+  renderTodos();renderStats();
+}
+function toggleTodo(id){todos=todos.map(t=>t.id===id?{...t,done:!t.done}:t);S.set('todos',todos);renderTodos();renderStats();}
+function deleteTodo(id){todos=todos.filter(t=>t.id!==id);S.set('todos',todos);renderTodos();}
+function setFilter(f,el){todoFilter=f;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderTodos();}
+function openCatMgr(){renderCatList();document.getElementById('catModal').classList.add('open');}
+function renderCatList(){document.getElementById('catList').innerHTML=todoCats.map((c,i)=>`<div class="cat-list-item"><span style="flex:1;font-size:13px;">${c}</span>${i>=4?`<button onclick="removeCat(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:15px;">×</button>`:''}</div>`).join('');}
+function addTodoCat(){const v=document.getElementById('newCatInput').value.trim();if(!v||todoCats.includes(v))return;todoCats.push(v);S.set('todoCats',todoCats);document.getElementById('newCatInput').value='';renderCatList();buildCatSel();}
+function removeCat(i){todoCats.splice(i,1);S.set('todoCats',todoCats);renderCatList();buildCatSel();}
+
+// ── STATS ──
+function renderStats(){
+  const tT=todos.length,dT=todos.filter(t=>t.done).length;
+  const tHD=habits.filter(h=>(habitLog[todayKey()]||{})[h.id]).length;
+  const slots=getSlotsForDay(new Date().getDay()),done=schedDone[todayKey()]||{};
+  const chk=slots.filter(s=>getSlotStatus(s)!=='upcoming');
+  const sc=chk.filter(s=>done[s.id]).length;
+  const dCnt=Object.keys(diary).filter(k=>k.startsWith('2026')).length;
+  const eCnt=events.filter(e=>e.date>=`2026-${String(new Date().getMonth()+1).padStart(2,'0')}`).length;
+  document.getElementById('statsGrid').innerHTML=`
+    <div class="stat-card"><div class="slabel">TO-DO</div><div class="sval">${dT}<span style="font-size:14px;color:var(--muted)">/${tT}</span></div><div class="ssub">${tT?Math.round(dT/tT*100):0}% เสร็จ</div></div>
+    <div class="stat-card"><div class="slabel">HABITS วันนี้</div><div class="sval">${tHD}<span style="font-size:14px;color:var(--muted)">/${habits.length}</span></div><div class="ssub">ติดตาม ${habits.length} นิสัย</div></div>
+    <div class="stat-card"><div class="slabel">ROUTINE</div><div class="sval">${sc}<span style="font-size:14px;color:var(--muted)">/${chk.length}</span></div><div class="ssub">ทำไปแล้ว</div></div>
+    <div class="stat-card"><div class="slabel">DIARY 2026</div><div class="sval">${dCnt}</div><div class="ssub">บันทึกแล้ว</div></div>
+    <div class="stat-card"><div class="slabel">นัดหมาย</div><div class="sval">${eCnt}</div><div class="ssub">ที่กำลังจะมา</div></div>
+    <div class="stat-card"><div class="slabel">BEST STREAK</div><div class="sval">${habits.length?Math.max(...habits.map(h=>calcStreak(h.id))):0}</div><div class="ssub">วัน</div></div>`;
+  const days7=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days7.push({key:fmtDate(d),label:DAY_EN[d.getDay()],isToday:i===0});}
+  const maxV=Math.max(...days7.map(d=>habits.filter(h=>(habitLog[d.key]||{})[h.id]).length),1);
+  document.getElementById('chartBars').innerHTML=days7.map(d=>{const c=habits.filter(h=>(habitLog[d.key]||{})[h.id]).length;return`<div class="chart-col"><div class="chart-bar-wrap"><div class="chart-bar ${d.isToday?'tb':''}" style="height:${Math.round(c/maxV*100)}%"></div></div><div class="chart-day-label">${d.label}</div></div>`;}).join('');
+  document.getElementById('habitsSummary').innerHTML=habits.map(h=>{const streak=calcStreak(h.id),t7=days7.filter(d=>(habitLog[d.key]||{})[h.id]).length;
+    return`<div style="display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:9px;margin-bottom:7px;">
+      <span style="font-size:18px">${h.icon}</span><div style="flex:1"><div style="font-weight:600;font-size:13px;">${h.name}</div><div style="font-size:11px;color:var(--muted)">${t7}/7 วันสัปดาห์นี้</div></div>
+      <div style="text-align:right"><div style="font-family:'Space Mono',monospace;font-size:17px;font-weight:700;color:var(--accent)">${streak}</div><div style="font-size:10px;color:var(--muted)">streak</div></div></div>`;}).join('')||'<div class="empty">ยังไม่มี habit</div>';
+}
+
+// ── NOTIFICATIONS ──
+function checkNotifs(){
+  const n=new Date(),hm=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`,k=`${todayKey()}-${hm}`;
+  if(!notifFired[k]){
+    const s=getSlotsForDay(n.getDay()).find(s=>s.start===hm);
+    if(s){notifFired[k]=true;S.set('notifFired',notifFired);showNotif('🔔 ถึงเวลาแล้ว!',s.name,`${s.start}–${s.end}`);}
+  }
+  todos.filter(t=>!t.done&&t.time===hm).forEach(t=>{const tk=`todo-${todayKey()}-${t.id}`;if(!notifFired[tk]){notifFired[tk]=true;S.set('notifFired',notifFired);showNotif('📋 Task reminder',t.text,`ถึงเวลา ${t.time}`);}});
+  // Event reminders at event time
+  events.filter(e=>e.date===todayKey()&&e.time===hm).forEach(e=>{const ek=`ev-${e.id}-${hm}`;if(!notifFired[ek]){notifFired[ek]=true;S.set('notifFired',notifFired);showNotif('📅 นัดหมาย',e.title,e.time);}});
+}
+function showNotif(title,body,time){
+  const c=document.getElementById('notifContainer'),el=document.createElement('div');
+  el.className='notif';
+  el.innerHTML=`<button class="notif-close" onclick="dismissNotif(this.parentElement)">×</button><div class="notif-title">${title}</div><div class="notif-body">${body}</div><div class="notif-time">${time}</div>`;
+  c.appendChild(el);setTimeout(()=>dismissNotif(el),8000);
+}
+function dismissNotif(el){el.classList.add('hiding');setTimeout(()=>el.remove(),300);}
+
+// ── MODAL ──
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+// ── TABS ──
+function switchTab(name,el){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  el.classList.add('active');
+  if(name==='today')renderToday();
+  if(name==='calendar')renderCalendar();
+  if(name==='weekly')renderWeekly();
+  if(name==='diary'){renderDiarySidebar();loadDiaryEntry(curDiaryDate);}
+  if(name==='habits')renderHabits();
+  if(name==='todo'){buildCatSel();renderTodos();}
+  if(name==='stats')renderStats();
+}
+
+// ── INIT ──
+updateClock();buildCatSel();renderToday();renderCalendar();renderHabits();renderTodos();renderStats();
+// Load today's diary if exists
+const todayD=todayKey();if(diary[todayD])curDiaryDate=todayD;
+setInterval(()=>{updateClock();checkNotifs();},1000);
+setInterval(()=>{if(document.getElementById('tab-today').classList.contains('active'))renderToday();},60000);
+</script>
+</body>
+</html>
